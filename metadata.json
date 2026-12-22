@@ -1,0 +1,8 @@
+{
+  "name": "Books, TV, and Movies Vibe Match",
+  "description": "Discover books, movies, and TV shows matched to your exact emotional tone, pacing, and narrative atmosphere.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
