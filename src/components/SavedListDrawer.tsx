@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
+  Clock,
   Compass,
+  ExternalLink,
   Film,
   Gem,
+  Headphones,
+  Layers,
   Pencil,
   Plus,
   Star,
@@ -14,6 +18,8 @@ import {
   X,
 } from 'lucide-react';
 import type { MediaFormat, RecommendationItem, SavedItem, UserProfile } from '../types.ts';
+import { formatMediaLength, type FormattedMediaLength } from '../utils/mediaDuration.ts';
+import { buildMoreInfoUrl } from '../utils/moreInfoUrl.ts';
 import { MediaThumbnail } from './MediaThumbnail.tsx';
 
 interface SavedListDrawerProps {
@@ -42,6 +48,17 @@ function formatBadgeIcon(format: MediaFormat) {
       return <Film className="h-3.5 w-3.5" aria-hidden="true" />;
     case 'TV Show':
       return <Tv className="h-3.5 w-3.5" aria-hidden="true" />;
+  }
+}
+
+function getLengthIcon(kind: FormattedMediaLength['kind']) {
+  switch (kind) {
+    case 'movie':
+      return <Clock className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />;
+    case 'audiobook':
+      return <Headphones className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />;
+    case 'tv':
+      return <Layers className="h-3.5 w-3.5 shrink-0 text-stone-400 dark:text-stone-500" aria-hidden="true" />;
   }
 }
 
@@ -318,7 +335,9 @@ export const SavedListDrawer: React.FC<SavedListDrawerProps> = ({
             </div>
           ) : (
             <ul className="space-y-4">
-              {filteredItems.map((item) => (
+              {filteredItems.map((item) => {
+                const mediaLength = formatMediaLength(item);
+                return (
                 <li
                   key={item.id}
                   className="rounded-xl border border-stone-200 bg-white p-4 dark:border-stone-800 dark:bg-[#1E1B18]"
@@ -372,6 +391,28 @@ export const SavedListDrawer: React.FC<SavedListDrawerProps> = ({
                     Find it on: {item.whereToFind.join(' · ')}
                   </p>
 
+                  {mediaLength && (
+                    <p
+                      className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-stone-600 dark:text-stone-400"
+                      aria-label={mediaLength.ariaLabel}
+                    >
+                      {getLengthIcon(mediaLength.kind)}
+                      {mediaLength.prefix && (
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {mediaLength.prefix}:
+                        </span>
+                      )}
+                      <span className="font-mono font-medium text-stone-800 tabular-nums dark:text-stone-200">
+                        {mediaLength.value}
+                      </span>
+                      {mediaLength.secondary && (
+                        <span className="text-stone-500 dark:text-stone-400">
+                          {mediaLength.secondary}
+                        </span>
+                      )}
+                    </p>
+                  )}
+
                   {typeof item.rating === 'number' && (
                     <p className="mt-1.5 flex items-center gap-1.5 text-xs text-stone-600 dark:text-stone-400">
                       <Star
@@ -390,24 +431,37 @@ export const SavedListDrawer: React.FC<SavedListDrawerProps> = ({
                     </p>
                   )}
 
-                  <div className="mt-3 flex items-center justify-between border-t border-stone-100 pt-3 dark:border-stone-800">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onMoreLikeThis(item);
-                        onClose();
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A3412] hover:underline dark:text-amber-400"
-                    >
-                      <Compass className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>More Like This</span>
-                    </button>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3 dark:border-stone-800">
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onMoreLikeThis(item);
+                          onClose();
+                        }}
+                        className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#9A3412] whitespace-nowrap hover:underline dark:text-amber-400"
+                      >
+                        <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>More Like This</span>
+                      </button>
+                      <a
+                        href={buildMoreInfoUrl(item)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`More info about ${item.title} on the web (opens in a new tab)`}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-stone-600 whitespace-nowrap transition-colors hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-stone-100"
+                      >
+                        <span>More Info</span>
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                      </a>
+                    </div>
                     <span className="text-[11px] text-stone-400 dark:text-stone-500">
                       Saved {new Date(item.savedAt).toLocaleDateString()}
                     </span>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>

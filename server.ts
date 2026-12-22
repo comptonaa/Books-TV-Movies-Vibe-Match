@@ -15,6 +15,7 @@ import {
   sanitizeExcludeTitles,
 } from './src/utils/searchContinuation.ts';
 import { isBooksOnlySelection } from './src/utils/streamingRules.ts';
+import { normalizePositiveInt, normalizeRuntime } from './src/utils/mediaDuration.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -194,6 +195,14 @@ function normalizeRecommendation(
   const ratingSource = rating ? sanitizeText(item.ratingSource, 48) || undefined : undefined;
   const ratingDetail = rating ? sanitizeText(item.ratingDetail, 48) || undefined : undefined;
 
+  const runtime = format === 'Movie' ? normalizeRuntime(item.runtime) : null;
+  const audiobookRuntime =
+    format === 'Book' ? normalizeRuntime(item.audiobookRuntime ?? item.runtime) : null;
+  const episodeCount =
+    format === 'TV Show' ? normalizePositiveInt(item.episodeCount ?? item.episodes, 10_000) : null;
+  const seasonCount =
+    format === 'TV Show' ? normalizePositiveInt(item.seasonCount ?? item.seasons, 100) : null;
+
   return {
     id: `${format.toLowerCase().replace(/\s+/g, '-')}-${slug}-${year}-${idx}`,
     format,
@@ -208,6 +217,10 @@ function normalizeRecommendation(
     matchedServices,
     vibeTags: vibeTags.length > 0 ? vibeTags : ['Atmospheric', 'Character-Driven'],
     whyItFits,
+    runtime,
+    audiobookRuntime,
+    episodeCount,
+    seasonCount,
   };
 }
 
@@ -354,6 +367,12 @@ ${excludeTitlesDirective}
 PUBLISHED REVIEW RATINGS (1–5 STARS):
 For each title, look up its real published reader or viewer/critic rating (e.g., Goodreads for Books; Letterboxd, IMDb, or Rotten Tomatoes for Movies & TV Shows). Convert 10-point or percentage scores accurately onto a 1.0–5.0 star scale rounded to 1 decimal (for example: 8.2/10 IMDb -> 4.1, 90% Rotten Tomatoes -> 4.5), and provide "ratingSource" (e.g., "Goodreads", "Letterboxd", "IMDb") plus "ratingDetail" if converted (e.g., "8.2/10"). If a verified published rating cannot be confirmed, set "rating": null.
 
+RUNTIME & EPISODE COUNTS (REQUIRED FOR EVERY PICK):
+Use Google Search to verify accurate length details for every recommendation:
+- For every Movie: set "runtime" to its theatrical runtime formatted concisely like "1h 58m" or "2h 14m" (set "audiobookRuntime", "episodeCount", and "seasonCount" to null).
+- For every Book: set "audiobookRuntime" to the standard unabridged audiobook listening duration formatted concisely like "11h 24m" (check Audible, Libro.fm, or Libby; set to null only if no audiobook edition exists; set "runtime", "episodeCount", and "seasonCount" to null).
+- For every TV Show: set "episodeCount" to the integer total number of released episodes across all aired seasons (e.g., 8, 24) and "seasonCount" to the integer total number of aired seasons (e.g., 1, 3) (set "runtime" and "audiobookRuntime" to null).
+
 OUTPUT SCHEMA (return ONLY this JSON object, nothing else):
 {
   "curatorNote": "One concise sentence describing the curatorial thread connecting these 6 picks.",
@@ -367,6 +386,10 @@ OUTPUT SCHEMA (return ONLY this JSON object, nothing else):
       "rating": 4.2,
       "ratingSource": "Goodreads",
       "ratingDetail": "optional original score if converted, e.g. 8.4/10",
+      "runtime": "1h 58m (for Movies only, else null)",
+      "audiobookRuntime": "11h 24m (for Books only, else null)",
+      "episodeCount": 16,
+      "seasonCount": 2,
       "whereToFind": ["Verified US streaming platform(s) or Book formats like Print, Audiobook, Libby / Hoopla"],
       "matchedServices": ["Subset of the user's selected services that carry this title, or [] if Any/Book"],
       "vibeTags": ["3 to 4 concise atmospheric descriptors, 1-3 words each"],
@@ -446,7 +469,7 @@ OUTPUT SCHEMA (return ONLY this JSON object, nothing else):
         // One structured repair attempt if JSON framing slipped
         const repairResponse = await ai.models.generateContent({
           model: usedModel,
-          contents: `Convert the following curated recommendations into valid JSON matching {"curatorNote": string, "recommendations": [{"format": "Book"|"Movie"|"TV Show", "title": string, "year": number|string, "creator": string, "isHiddenGem": boolean, "rating": number|null, "ratingSource": string, "ratingDetail": string, "whereToFind": string[], "matchedServices": string[], "vibeTags": string[], "whyItFits": string}]}. Return ONLY JSON:\n\n${rawText}`,
+          contents: `Convert the following curated recommendations into valid JSON matching {"curatorNote": string, "recommendations": [{"format": "Book"|"Movie"|"TV Show", "title": string, "year": number|string, "creator": string, "isHiddenGem": boolean, "rating": number|null, "ratingSource": string, "ratingDetail": string, "runtime": string|null, "audiobookRuntime": string|null, "episodeCount": number|null, "seasonCount": number|null, "whereToFind": string[], "matchedServices": string[], "vibeTags": string[], "whyItFits": string}]}. Return ONLY JSON:\n\n${rawText}`,
           config: {
             responseMimeType: 'application/json',
           },

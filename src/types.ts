@@ -41,6 +41,10 @@ export interface RecommendationItem {
   matchedServices: string[];
   vibeTags: string[];
   whyItFits: string;
+  runtime?: string | null;
+  audiobookRuntime?: string | null;
+  episodeCount?: number | null;
+  seasonCount?: number | null;
   thumbnailUrl?: string | null;
 }
 
